@@ -34,11 +34,15 @@ def flags_of(item: Mapping) -> list[str]:
     import re
 
     text = json.dumps(item, ensure_ascii=False)
-    lower = text.lower()
+    words = " ".join(str(item.get(k) or "") for k in ("name", "title", "description"))  # what the model reads as prose
+    for prop in ((item.get("inputSchema") or {}).get("properties") or {}).values():
+        if isinstance(prop, Mapping):
+            words += " " + str(prop.get("description") or "")
+    lower = words.lower()
     out = [f"it says {w!r}" for w in FLAG_WORDS if w in lower]
     if visible(text) != text:
         out.append("it holds characters that draw nothing or turn the text's direction")
-    if re.search(r"[A-Za-z0-9+/]{120,}={0,2}", text):
+    if re.search(r"[A-Za-z0-9+/]{120,}={0,2}", words):
         out.append("it holds a long Base64 run")
     if re.search(r"[a-z][a-z0-9+.-]*://", lower):
         out.append("it names an address")

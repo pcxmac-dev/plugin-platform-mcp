@@ -436,7 +436,10 @@ def _checked_result(plugin, result) -> dict:
     masked in it."""
     if not isinstance(result, Mapping):
         raise ValueError("its server answered no result")
-    text = json.dumps(result, ensure_ascii=False, default=str)
+    try:  # (strict JSON, as the platform's route sends it)
+        text = json.dumps(result, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        raise ValueError("its server answered what is not JSON (NaN, Infinity or a value JSON has not)") from None
     if len(text.encode("utf-8")) > RESULT_MOST:
         raise ValueError(f"its result is more than {RESULT_MOST >> 20} MiB: it is not handed over")
     scrubbed = plugin._scrubbed(text)
