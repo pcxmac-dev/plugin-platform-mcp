@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plugin-platform-mcp"
+version = "0.1.0"  # the plugin's own release (CHANGELOG.md); the app shows it on the Plugins view
+description = "MCP for Liminal: one MCP server for this machine's AI agents, on the platform's own port."
+readme = "README.md"
+requires-python = ">=3.10"
+# the library it plugs into: liminal-libs 1.66.0's protocol base (machines/protocol.py: agents, grants, tokens kept as
+# digests, calls held for the user's answer, the audit) and its piped children (machines/children.py: Piped). The
+# official MCP SDK is neither a dependency nor installed by any test.
+dependencies = ["liminal-libs>=1.66.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.entry-points."liminal.providers"]
+mcp = "plugin_platform_mcp"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+plugin_platform_mcp = ["bridge.py", "data/catalogue/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
