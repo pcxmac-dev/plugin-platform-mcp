@@ -377,10 +377,12 @@ class HttpLink:
 
 # -- the client ---------------------------------------------------------------------------------------------------------
 class Client:
-    """One server's MCP, over its link, in its protocol ("legacy", "modern" or "auto")."""
+    """One server's MCP, over its link, in its protocol ("legacy", "auto", or "modern": 2026-07-28)."""
 
     def __init__(self, name: str, link, protocol: str = "legacy"):
-        self.name, self.link, self.protocol = name, link, protocol
+        # (a definition names the modern era by its revision, 2026-07-28)
+        self.name, self.link = name, link
+        self.protocol = "modern" if protocol in rv.MODERN else protocol
         self.era = ""  # "legacy" or "modern", once opened
         self.version = ""
 
