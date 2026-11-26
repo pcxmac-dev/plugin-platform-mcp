@@ -42,6 +42,21 @@ def resources_what(server: str) -> str:
     return f"resources:{server}"
 
 
+def server_of(what: str) -> str:
+    """The server a grant names ("server:<s>", "tool:<s>/<tool>" or "resources:<s>"), or "" for any other grant."""
+    for prefix in ("server:", "resources:"):
+        if what.startswith(prefix):
+            return what[len(prefix):]
+    if what.startswith("tool:"):
+        return what[5:].split("/", 1)[0]
+    return ""
+
+
+def holds(grants: Mapping[str, str], server: str) -> bool:
+    """Whether these grants reach a server at all: its rule, one of its tools or its resources granted."""
+    return any(how not in (None, "deny", "off") and server_of(what) == server for what, how in grants.items())
+
+
 def status_what(plugin: str) -> str:
     return f"status:{plugin}"
 

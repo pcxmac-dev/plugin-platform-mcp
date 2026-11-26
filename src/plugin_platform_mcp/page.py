@@ -91,7 +91,7 @@ def both_warning(plugin, agent: str, server: str) -> str:
     held = plugin.held.defs
     d = held.get(server) or {}
     grants = plugin.grants_of(agent)
-    granted = [s for s in held if grants.get(policy.server_what(s)) not in (None, "deny") and s != server]
+    granted = [s for s in held if s != server and policy.holds(grants, s)]
     pairs = []
     for other in granted:
         o = held[other]

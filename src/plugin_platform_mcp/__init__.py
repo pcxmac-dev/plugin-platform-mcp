@@ -134,8 +134,8 @@ class McpPlugin(ProtocolPlugin):
             grants = self.grants_of(agent)
             if said not in grants and policy.exceptions(grants, server) >= policy.MAX_EXCEPTIONS:
                 raise Refusal(f"{policy.MAX_EXCEPTIONS} tools of {server} at most are taken otherwise than its rule")
-        if said.startswith("server:") and how not in (None, "", "deny"):
-            server = said[7:]
+        server = policy.server_of(said)
+        if server and how not in (None, "", "deny", "off"):
             only = self.held.defs.get(server, {}).get("agent")
             if only and only != agent:
                 raise Refusal(f"{server} keeps {only}'s memory: it is granted to {only} alone")

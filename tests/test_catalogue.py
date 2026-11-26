@@ -172,3 +172,38 @@ def test_uninstall_is_asked_twice(rig, tmp_path):
     assert asked.value.accept == "accept_removal"
     page(rig, "uninstall_server", "time", accept_removal=True)
     assert not folder.exists() and rig.plugin.servers() == []
+
+
+def test_a_tool_or_resources_grant_of_a_memory_server_is_its_agents_alone(rig, tmp_path):
+    rig.agent("one")
+    rig.agent("two")
+    entry = pinned.entry_of("memory")
+    _, env = pinned.command_of(entry, tmp_path, "windows", memory_file=str(tmp_path / "one.jsonl"), node_program="n")
+    rig.plugin.held.hold_installed("memone", entry, ["n", "x"], env, "one", "", [])
+    rig.who.who = "page"
+    object.__setattr__(rig.plugin, "grantable", lambda: {"tool:memone/read_graph": sv.policy.RULES,
+                                                         "resources:memone": sv.policy.SWITCH})
+    for what, how in (("tool:memone/read_graph", "allow"), ("resources:memone", "on")):
+        with pytest.raises(Refusal) as refused:
+            rig.plugin.grant("two", what, how)
+        assert "granted to one alone" in str(refused.value)
+    assert rig.plugin.grant("two", "tool:memone/read_graph", "deny")["ok"]
+    assert rig.plugin.grant("one", "tool:memone/read_graph", "allow")["ok"]
+
+
+def test_a_tool_grant_of_the_filesystem_server_beside_git_is_warned_twice(rig, tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    held_filesystem(rig, [str(repo)])
+    rig.agent()
+    rig.who.who = "page"
+    real = rig.plugin.grantable
+    object.__setattr__(rig.plugin, "grantable", lambda: {**real(), "server:git": sv.policy.RULES,
+                                                         "tool:fs/write_file": sv.policy.RULES})
+    rig.plugin.grant("hand", "server:git", "allow")
+    with pytest.raises(Refusal) as asked:
+        rig.plugin.grant("hand", "tool:fs/write_file", "allow")
+    assert asked.value.accept == "accept_both"
+    assert rig.plugin.grant("hand", "tool:fs/write_file", "allow", accept_both=True)["ok"]
+    with pytest.raises(Refusal):  # and the other way round: git asked once fs is reached through one tool
+        rig.plugin.grant("hand", "server:git", "ask")
