@@ -492,6 +492,8 @@ class Holder:
         secrets = dict(self.secrets.get(server) or {})
         if d["how"] == "command":
             env = self.plugin.out.env if self.plugin.out.env is not None else __import__("os").environ
+            repositories = [o.get("repository", "") for o in self.defs.values() if o.get("entry") == "git"]
+            d = {**d, "argv": pinned.read_only_argv(d, repositories)}
             launch = sv.launch_of(self.plugin.system, env, d, secrets)
             try:
                 link, child = self.starter.stdio(server, launch, self.plugin.home, self.plugin.system)

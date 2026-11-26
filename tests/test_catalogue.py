@@ -207,3 +207,38 @@ def test_a_tool_grant_of_the_filesystem_server_beside_git_is_warned_twice(rig, t
     assert rig.plugin.grant("hand", "tool:fs/write_file", "allow", accept_both=True)["ok"]
     with pytest.raises(Refusal):  # and the other way round: git asked once fs is reached through one tool
         rig.plugin.grant("hand", "server:git", "ask")
+
+
+def test_a_folder_named_otherwise_than_plainly_is_refused():
+    d = {"entry": "filesystem"}
+    assert pinned.guard(d, "write_file", {"path": "C:/work/proj/GIT~1/config", "content": "x"})
+    assert pinned.guard(d, "write_file", {"path": "C:/work/proj/.git./config", "content": "x"})
+    assert pinned.guard(d, "write_file", {"path": "C:/work/proj/.git /config", "content": "x"})
+    assert pinned.guard(d, "write_file", {"path": "C:/work/proj/.git::$INDEX_ALLOCATION/config", "content": "x"})
+    assert not pinned.guard(d, "write_file", {"path": "C:/work/proj/notes.txt", "content": "x"})
+    assert not pinned.guard(d, "read_file", {"path": "../a/./b~/c.txt"})
+
+
+def test_nested_repositories_are_made_read_only(tmp_path):
+    work = tmp_path / "work"
+    (work / "proj" / ".git").mkdir(parents=True)
+    (work / "a" / "b" / "deep" / ".git").mkdir(parents=True)
+    (work / "node_modules" / "x" / ".git").mkdir(parents=True)
+    argv, _ = pinned.command_of(pinned.entry_of("filesystem"), tmp_path / "i", "linux", folders=[str(work)],
+                                node_program="node")
+    read_only = [argv[i + 1] for i, w in enumerate(argv) if w == "--read-only-dir"]
+    assert sorted(read_only) == sorted([str(work / "proj" / ".git"), str(work / "a" / "b" / "deep" / ".git")])
+    assert argv[-1] == str(work)
+
+
+def test_a_repository_made_after_the_install_is_read_only_at_its_start(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    argv, _ = pinned.command_of(pinned.entry_of("filesystem"), tmp_path / "i", "linux", folders=[str(work)],
+                                node_program="node")
+    assert "--read-only-dir" not in argv
+    (work / "late" / ".git").mkdir(parents=True)
+    d = {"entry": "filesystem", "argv": argv, "folders": [str(work)]}
+    started = pinned.read_only_argv(d, [str(work / "late")])
+    assert started == [*argv[:3], "--read-only-dir", str(work / "late" / ".git"), str(work)]
+    assert pinned.read_only_argv({"entry": "git", "argv": ["g", "--repository", "r"]}) == ["g", "--repository", "r"]

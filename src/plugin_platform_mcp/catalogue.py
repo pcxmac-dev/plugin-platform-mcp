@@ -128,6 +128,10 @@ def offer_words(entry: Entry) -> list[str]:
 
 # -- the guards -------------------------------------------------------------------------------------------------------
 GIT_SEGMENT = re.compile(r"(^|[\\/])\.git([\\/]|$)", re.I)
+SHORT_NAME = re.compile(r"~\d")  # an 8.3 name (GIT~1 for .git) names a folder the text does not
+DRIVE = re.compile(r"^[A-Za-z]:")
+MAX_WALK = 20000  # folders looked through for nested repositories, at most
+SKIP_WALK = frozenset({".git", "node_modules"})
 
 
 def _paths(value) -> list[str]:
@@ -140,14 +144,71 @@ def _paths(value) -> list[str]:
     return []
 
 
+def _hidden_name(text: str) -> bool:
+    """Whether a path names a folder otherwise than by its plain name, as Windows reads it: an 8.3 short name (GIT~1),
+    a segment ending in a dot or a space (".git." is .git), or a stream after a colon (".git::$INDEX_ALLOCATION")."""
+    for segment in re.split(r"[\\/]", DRIVE.sub("", text, count=1)):
+        if SHORT_NAME.search(segment) or ":" in segment:
+            return True
+        if segment not in ("", ".", "..") and segment[-1] in ". ":
+            return True
+    return False
+
+
 def guard(definition: Mapping, tool: str, arguments) -> str:  # noqa: ARG001 - every tool of it is guarded alike
     """"" or why a call of a held server is refused before it is sent: a filesystem server's call naming a path with
-    a .git segment (a .git/config written through it would run through the git server's git_add)."""
+    a .git segment (a .git/config written through it would run through the git server's git_add), or naming a folder
+    otherwise than by its plain name (a short name, a trailing dot or space, a stream), which the text cannot read."""
     if definition.get("entry") == "filesystem":
         for text in _paths(arguments):
             if GIT_SEGMENT.search(text):
                 return "the filesystem server is never handed a path inside a .git folder: nothing was done"
+            if _hidden_name(text):
+                return ("the filesystem server is handed paths by their plain names only (no short name like GIT~1, "
+                        "no trailing dot or space, no stream): nothing was done")
     return ""
+
+
+def git_folders(folders, repositories=()) -> list[str]:
+    """Every .git folder a filesystem server's folders hold, made read only for it: those found under the folders
+    (MAX_WALK folders looked through at most, never inside a .git or node_modules), then each held git server's
+    repository's that lies within them."""
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def add(path) -> None:
+        key = os.path.normcase(os.path.abspath(path))
+        if key not in seen:
+            seen.add(key)
+            found.append(str(path))
+
+    left = MAX_WALK
+    for folder in folders:
+        for here, dirs, _ in os.walk(folder):
+            left -= 1
+            if ".git" in dirs and os.path.isdir(os.path.join(here, ".git")):
+                add(Path(here) / ".git")
+            dirs[:] = [d for d in dirs if d.lower() not in SKIP_WALK]
+            if left <= 0:
+                dirs[:] = []
+        if left <= 0:
+            break
+    for repo in repositories:
+        if repo and overlaps(repo, folders) and (Path(repo) / ".git").is_dir():
+            add(Path(repo) / ".git")
+    return found
+
+
+def read_only_argv(definition: Mapping, repositories=()) -> list[str]:
+    """A held filesystem server's command as it is started: its read-only .git folders found again (a repository
+    made or a git server held since its install is made read only too). Any other command as it is held."""
+    argv = list(definition.get("argv") or [])
+    folders = list(definition.get("folders") or [])
+    if definition.get("entry") != "filesystem" or not folders or "--confine-roots" not in argv:
+        return argv
+    head = argv[:argv.index("--confine-roots") + 1]
+    pairs = [w for g in git_folders(folders, repositories) for w in ("--read-only-dir", g)]
+    return [*head, *pairs, *(str(f) for f in folders)]
 
 
 def overlaps(git_repository: str, folders) -> bool:
@@ -180,9 +241,8 @@ def command_of(entry: Entry, installed: Path, system: str, *, repository: str = 
         if not folders:
             raise Refusal("the filesystem server serves the folders you choose: choose one at least")
         argv.append("--confine-roots")
-        for folder in folders:
-            if (Path(folder) / ".git").is_dir():
-                argv += ["--read-only-dir", str(Path(folder) / ".git")]
+        for found in git_folders(folders, [repository] if repository else ()):
+            argv += ["--read-only-dir", found]
         argv += [str(f) for f in folders]
     elif entry.id == "memory":
         env["MEMORY_FILE_PATH"] = memory_file

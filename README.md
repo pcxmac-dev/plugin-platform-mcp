@@ -60,9 +60,11 @@ What it does so as not to widen this:
   dropped; a server's own requests refused but ping.
 - **The Catalogue** (`catalogue.py`): git, time, filesystem and memory, MCP's reference servers at servers v2.5.0,
   pinned by their sums, each installed only on a click with its size, hosts and licence said first. The git server
-  always gets `--repository`; the filesystem server `--confine-roots` and each folder's `.git` read-only, and its calls
-  with a `.git` path segment are refused; one agent granted both over one repository is warned twice; the memory
-  server is one agent's, with a file of its own. No fetch server.
+  always gets `--repository`; the filesystem server `--confine-roots` and every `.git` its folders hold read-only (found
+  again at each start, nested repositories and a held git server's own among them), and its calls with a `.git` path
+  segment, a short name like `GIT~1`, a trailing dot or space or a stream are refused; one agent granted both over one
+  repository (by a rule, a tool or resources) is warned twice; the memory server is one agent's, with a file of its
+  own. No fetch server.
 - **The bridge** (`bridge.py`): for agents that start only stdio servers. The standard library alone; run as
   `python -I -S bridge.py --port 8775`; its token from `LIMINAL_MCP_TOKEN`; no proxy, no redirect, 127.0.0.1 alone;
   four requests in flight at most.

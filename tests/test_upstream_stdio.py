@@ -260,3 +260,17 @@ def test_a_line_a_server_ends_on_fails_its_pending_request():
     with pytest.raises(upstream.UpstreamError) as failed:
         link.request({"jsonrpc": "2.0", "method": "tools/list"}, 5)
     assert "its line was too long" in str(failed.value)
+
+
+def test_a_filesystem_server_starts_with_every_git_folder_it_holds_read_only(held, tmp_path):
+    from plugin_platform_mcp import catalogue as pinned
+
+    work = tmp_path / "work"
+    work.mkdir()
+    entry = pinned.entry_of("filesystem")
+    argv, env = pinned.command_of(entry, tmp_path / "i", "linux", folders=[str(work)], node_program="node")
+    held.plugin.held.hold_installed("fs", entry, argv, env, "", "", [str(work)])
+    (work / "proj" / ".git").mkdir(parents=True)  # a repository made after the install
+    page(held, "look_tools", "fs")
+    started = Piped.made[-1].launch.argv
+    assert started == (*argv[:3], "--read-only-dir", str(work / "proj" / ".git"), str(work))
