@@ -150,7 +150,7 @@ class Holder:
         self._keep(self.v("servers"), json.dumps({"v": 1, "servers": names}, separators=(",", ":")) if names
                    else None)
 
-    # -- the catalogue's file -------------------------------------------------------------------------------------------
+    # -- the catalogue's file ------------------------------------------------------------------------------------------
     def folder(self, name: str) -> Path:
         return self.plugin.home / "servers" / name
 

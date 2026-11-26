@@ -125,7 +125,7 @@ def param_headers(tool: Mapping, arguments: Mapping) -> dict[str, str]:
     return out
 
 
-# -- the stdio link -----------------------------------------------------------------------------------------------------
+# -- the stdio link ----------------------------------------------------------------------------------------------------
 class _Pending:
     def __init__(self):
         self.event = threading.Event()
@@ -222,7 +222,7 @@ class StdioLink:
         pass
 
 
-# -- the HTTP link ------------------------------------------------------------------------------------------------------
+# -- the HTTP link -----------------------------------------------------------------------------------------------------
 def pinned_transport(method: str, url: str, headers: Mapping[str, str], body: bytes | None, address: str,
                      timeout: float) -> tuple[int, dict[str, str], bytes]:
     """One HTTP request to `url` sent to the checked `address` alone (its Host and TLS name kept as the URL's), with no
@@ -375,7 +375,7 @@ class HttpLink:
         self.session = ""
 
 
-# -- the client ---------------------------------------------------------------------------------------------------------
+# -- the client --------------------------------------------------------------------------------------------------------
 class Client:
     """One server's MCP, over its link, in its protocol ("legacy", "auto", or "modern": 2026-07-28)."""
 

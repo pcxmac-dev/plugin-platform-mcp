@@ -93,8 +93,8 @@ class Bridge:
 
     def _down(self, message, why: str) -> None:
         if isinstance(message, dict) and "id" in message and "method" in message:
-            self._write({"jsonrpc": "2.0", "id": message["id"], "error": {
-                "code": -32603, "message": f"Liminal's platform does not answer at {HOST}:{self.port}: start it ({why})"}})
+            words = f"Liminal's platform does not answer at {HOST}:{self.port}: start it ({why})"
+            self._write({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32603, "message": words}})
 
     def send(self, message) -> None:
         body = json.dumps(message, separators=(",", ":"), ensure_ascii=False).encode("utf-8")

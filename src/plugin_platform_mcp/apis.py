@@ -63,8 +63,8 @@ AGENTS_API = Api(
         Area("Resources and prompts", "resources/list, resources/read, prompts/list, prompts/get",
              _SPEC + "server/resources",
              covered="Liminal's statuses as resources, and a held server's as the gateway's own addresses"),
-        Area("Subscriptions, logging, completion, tasks", "subscriptions/listen, logging/setLevel, completion/complete, "
-                                                         "the Tasks extension", _SPEC + "changelog"),
+        Area("Subscriptions, logging, completion, tasks",
+             "subscriptions/listen, logging/setLevel, completion/complete, the Tasks extension", _SPEC + "changelog"),
         Area("Sampling, roots, elicitation", "requests of a server's toward its client", _SPEC + "changelog"),
     ),
     calls=tuple(Call(c, f"{c}, answered for an agent", "Lifecycle" if c in ("initialize", "server/discover",
@@ -94,7 +94,8 @@ SERVERS_API = Api(
     links=(Link("stdio", _SPEC + "basic/transports/stdio", "reference"),
            Link("Streamable HTTP", _SPEC + "basic/transports/streamable-http", "reference"),
            Link("Tools", _SPEC + "server/tools", "reference")),
-    areas=(Area("Handshake and lists", "initialize or server/discover, then each list paged", _SPEC + "basic/versioning",
+    areas=(Area("Handshake and lists", "initialize or server/discover, then each list paged",
+                _SPEC + "basic/versioning",
                 covered="each list paged within its bounds, each definition approved by its digest"),
            Area("Calls", "tools/call, resources/read, prompts/get", _SPEC + "server/tools",
                 covered="only an approved definition, only for a granted agent; Mcp-Param-* headers toward a modern "
@@ -157,7 +158,8 @@ SCHEMAS_API = Api(
     costs="free: MIT (2025's tags), Apache-2.0 and MIT (2026-07-28's)",
     links=(Link("The schema files", _SPEC_REPO + "/tree/2026-07-28/schema", "reference"),
            Link("Its licence", _SPEC_REPO + "/blob/2026-07-28/LICENSE", "terms")),
-    areas=(Area("schema.json", "each revision's JSON Schema of every message", _SPEC_REPO + "/tree/2026-07-28/schema"),),
+    areas=(Area("schema.json", "each revision's JSON Schema of every message",
+                _SPEC_REPO + "/tree/2026-07-28/schema"),),
     calls=(Call("GET schema/<revision>/schema.json", "one revision's schema", "schema.json"),),
     verified=VERIFIED,
 )

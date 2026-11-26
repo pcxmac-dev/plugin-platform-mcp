@@ -23,7 +23,7 @@ mcp = "plugin_platform_mcp"
 where = ["src"]
 
 [tool.setuptools.package-data]
-plugin_platform_mcp = ["bridge.py", "data/catalogue/*.json"]
+plugin_platform_mcp = ["bridge.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
