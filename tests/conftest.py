@@ -182,6 +182,25 @@ class Waits:
             assert self.seen.wait_for(lambda: self.arrived >= n, 10), f"{n} calls never came to wait"
 
 
+class Conn:
+    def __init__(self, local: str, pid: int, state: str = "listening"):
+        self.local, self.pid, self.state = local, pid, state
+
+
+class Probe:
+    """This machine's socket table as a test has it: WSL's relay holding 9000 on loopback, a program of the user's on
+    this machine's LAN address."""
+
+    def __init__(self):
+        self.table = [Conn("127.0.0.1:9000", 77), Conn("192.168.1.20:5000", 88), Conn("0.0.0.0:445", 4)]
+
+    def connections(self):
+        return list(self.table)
+
+    def program_names(self, pids):
+        return {77: "wslrelay.exe", 88: "python.exe", 4: "System"}
+
+
 class Rig:
     """A plugin attached to the stand-in platform, with who asks, the clock and a held call's waits the test's."""
 
@@ -190,7 +209,8 @@ class Rig:
         self.who = who
         self.app = App()
         self.login = Pairs()
-        self.plugin = plugin.McpPlugin(Outside(env={}, system=system, home=tmp_path / "mcp", clock=self.clock))
+        self.plugin = plugin.McpPlugin(Outside(env={}, system=system, home=tmp_path / "mcp", clock=self.clock,
+                                                probe=Probe()))
         self.waits = Waits()
         self.plugin.waits = self.waits
         self.plugin.attach(self.app, self.login)

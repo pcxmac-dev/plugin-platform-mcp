@@ -173,12 +173,17 @@ def ip_problem(address: str, own: set[str] | None = None) -> str:
     return ""
 
 
+LAN = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+                                              "fc00::/7"))
+
+
 def is_lan(address: str) -> bool:
+    """Whether an address is one of a local network's (RFC 1918, carrier-grade NAT, unique local IPv6)."""
     try:
         ip = ipaddress.ip_address(address.split("%", 1)[0])
     except ValueError:
         return False
-    return ip.is_private
+    return any(ip.version == net.version and ip in net for net in LAN)
 
 
 def address_problem(url: str, relay_ports: set[int], own: set[str]) -> tuple[str, str, int, bool]:
