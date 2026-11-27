@@ -10,7 +10,7 @@ import threading
 import pytest
 
 from plugin_platform_mcp import servers as sv, upstream
-from test_upstream_stdio import Piped, Server, held  # noqa: F401 - the stand-ins and the fixture
+from test_upstream_stdio import Piped, Server, held, page  # noqa: F401 - the stand-ins and the fixture
 
 BOUND_S = 10.0  # what a wait is given before the test fails rather than hang (the order never rests on it)
 
@@ -124,3 +124,59 @@ def test_a_start_that_fails_tells_each_caller_and_leaves_nothing_under_way(held,
     with pytest.raises(upstream.UpstreamError, match="could not start"):
         holder.running_for("git", check=False)
     assert not holder.starting and "git" not in holder.running
+
+
+def between(holder, monkeypatch, step, after=False):
+    """`step()` put between the holder's own steps, once: before (or, `after`, just after) its first stop or end of a
+    server, where a call can come in between what the reaper, a change or a removal found and what it does."""
+    done: list = []
+    for hook in ("stop", "_end"):
+        real = getattr(holder, hook, None)
+        if real is None:
+            continue
+
+        def wrapped(*args, real=real, **kwargs):
+            if after:
+                out = real(*args, **kwargs)
+            if not done:
+                done.append(step())
+            return out if after else real(*args, **kwargs)
+
+        monkeypatch.setattr(holder, hook, wrapped)
+    return done
+
+
+def test_the_reaper_never_ends_a_server_a_call_has_just_taken(held, monkeypatch):
+    page(held, "look_tools", "git")
+    holder = held.plugin.held
+    stale, child = holder.running["git"], Piped.made[-1]
+    taken = between(holder, monkeypatch, lambda: holder.running_for("git", check=False))  # an agent's call
+    assert holder.reap(stale.last + sv.IDLE_S) == ["git"]
+    took = taken[0]
+    assert holder.running.get("git") is took and took.child.alive and took.child.stopped == []  # it runs on
+    assert took is not stale and child.stopped == [sv.GRACE_S]  # the idle one, and it alone, was ended
+
+
+def test_a_server_removed_is_not_started_again_on_the_way(held, monkeypatch):
+    page(held, "look_tools", "git")
+    holder = held.plugin.held
+
+    def a_call():
+        try:
+            holder.running_for("git", check=False)
+        except LookupError:
+            return "refused"
+        return "started"
+
+    tried = between(holder, monkeypatch, a_call, after=True)
+    page(held, "remove_server", "git")
+    assert tried == ["refused"] and "git" not in holder.running and not [c for c in Piped.made if c.alive]
+
+
+def test_a_server_changed_is_never_started_again_with_its_old_definition(held, monkeypatch):
+    page(held, "look_tools", "git")
+    holder = held.plugin.held
+    between(holder, monkeypatch, lambda: holder.running_for("git", check=False), after=True)
+    page(held, "change_server", "git", "auto")
+    again = holder.running_for("git", check=False)
+    assert again.client.protocol == "auto" and holder.definition("git")["protocol"] == "auto"

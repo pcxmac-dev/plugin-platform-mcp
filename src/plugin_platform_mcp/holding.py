@@ -369,17 +369,16 @@ class Holder:
             if where and not Path(where).is_absolute():
                 raise Refusal("its folder is a whole path")
             d["folder"] = where
-        self.stop(server)
-        with self.lock:
+        with self.lock:  # kept first, then stopped (0.1.1): a call in between never starts the old definition
             self._keep(self.v(f"server_{server}"), sv.definition_text(d))
             self.defs[server] = d
+        self.stop(server)
         return {"said": f"{server} changed: {d['protocol']}", "ok": True}
 
     def remove(self, name) -> dict:
         server = sv.name_of(name)
         d = self.definition(server)
-        self.stop(server)
-        with self.lock:
+        with self.lock:  # forgotten first, then stopped (0.1.1): a call in between finds no server to start again
             for secret in d["secrets"]:
                 self._keep(self.v(f"server_{server}_secret_{secret}"), None)
             self._keep(self.v(f"server_{server}_approved"), None)
@@ -387,6 +386,7 @@ class Holder:
             for kept in (self.defs, self.approved, self.secrets, self.catalogues):
                 kept.pop(server, None)
             self._keep_names()
+        self.stop(server)
         return {"said": f"{server} removed, with its secrets and what you approved of it", "ok": True,
                 "lines": ["what agents were granted of it is no longer offered"]}
 
@@ -607,13 +607,21 @@ class Holder:
         self._wake.set()
 
     def reap(self, now: float | None = None) -> list[str]:
-        """Each server unused for IDLE_S stopped: their names."""
+        """Each server unused for IDLE_S stopped: their names. Each is found idle and taken out of `running` in one
+        hold of the lock (0.1.1; the review of item 14, P3-3), so a call that takes a server is never handed one the
+        reaper then ends: it gets the one it took, or a fresh start."""
         at = time.monotonic() if now is None else now
         with self.lock:
-            idle = [n for n, r in self.running.items() if at - r.last >= sv.IDLE_S]
-        for name in idle:
-            self.stop(name)
-        return idle
+            idle = {n: r for n, r in self.running.items() if at - r.last >= sv.IDLE_S}
+            for name in idle:
+                self.running.pop(name)
+                self.generation[name] = self.generation.get(name, 0) + 1
+        for running in idle.values():
+            try:
+                self._end(running)
+            except Exception:  # noqa: BLE001 - the rest are ended all the same
+                pass
+        return list(idle)
 
     def _start_reaper(self) -> None:
         if not self.auto_reap or (self._reaper is not None and self._reaper.is_alive()):
