@@ -51,8 +51,9 @@ What it does so as not to widen this:
   plugin's status, its own included.
 - **The servers it holds** (`servers.py`, `holding.py`, `upstream.py`), 16 at most: a command, asked twice (its
   second confirmation shows it whole, one word a line, and names a launcher that fetches code at each start), run as
-  its own windowless child (`children.Piped`) with a clean environment, started only when an allowed call needs it and
-  stopped after 10 idle minutes; or an address, asked twice and plain http once more, refused at Liminal's app ports, a
+  its own windowless child (`children.Piped`) with a clean environment, started only when an allowed call needs it (its
+  start outside the holder's lock, so a server slow to answer holds up only its own callers) and stopped after 10
+  idle minutes; or an address, asked twice and plain http once more, refused at Liminal's app ports, a
   port WSL's relay holds, loopback, link-local, metadata and this machine's own addresses, resolved and checked at each
   connection and pinned to the checked address, no redirect followed, no OAuth. Each in its protocol (legacy, auto,
   2026-07-28); its lists paged within their bounds (256 of each, a definition of 64 KiB, a catalogue of 1 MiB); every
@@ -64,7 +65,7 @@ What it does so as not to widen this:
   again at each start, nested repositories and a held git server's own among them), and its calls with a `.git` path
   segment, a short name like `GIT~1`, a trailing dot or space or a stream are refused; one agent granted both over one
   repository (by a rule, a tool or resources) is warned twice; the memory server is one agent's, with a file of its
-  own. No fetch server.
+  own (`home/memory/<agent>.jsonl`, outside every server's folder, so no Uninstall removes it). No fetch server.
 - **The bridge** (`bridge.py`): for agents that start only stdio servers. The standard library alone; run as
   `python -I -S bridge.py --port 8775`; its token from `LIMINAL_MCP_TOKEN`; no proxy, no redirect, 127.0.0.1 alone;
   four requests in flight at most.

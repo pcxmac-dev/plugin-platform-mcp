@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.1 (2026-11-27)
+
+The review of item 14 (plugins-os-ai P3-2 to P3-4): the servers it holds, in the order their callers meet.
+
+- **A start holds no lock**: a server's start (its child, its handshake of up to 30 s, an address's name resolved)
+  ran inside the holder's lock, which every agent's `tools/list` and `tools/call` and the page's Servers table wait
+  on; one remote server that did not answer its handshake held them all up. It is now marked under the lock, made
+  outside it and kept under it. A second caller for the same server waits for that start and shares what it made or
+  its error. A server stopped, changed or removed while it starts (and every start under way when the platform
+  stops) is ended, never kept. The Servers table says "starting", with Stop.
+- **The reaper, a change and a removal never race a call**: the reaper finds a server idle and takes it in one hold
+  of the lock, so a call that has just taken it keeps it; a removal forgets the definition before it stops the
+  server, so a call in between is refused and nothing is left running; a change keeps the new definition before it
+  stops, so a call in between never starts the old one.
+- **An agent's memory stays**: the memory server's file is `home/memory/<agent>.jsonl`, outside `home/servers/`.
+  The Catalogue names that server "memory", and its Uninstall removed `home/servers/memory`, every agent's graph with
+  it (not reachable yet: the Catalogue's installs are refused until uv and Node.js are pinned).
+- What it tells a server and an agent of itself names this release (`liminal-platform-mcp` 0.1.1).
+- Tests: `tests/test_holding_order.py` (each race driven by its order: a stand-in handshake that waits for the
+  test's word, and a call put between the holder's own steps); `tests/test_catalogue.py`, Uninstall of a server
+  named "memory".
+
 ## 0.1.0 (2026-11-26)
 
 The first release: one MCP server for this machine's AI agents, on the platform's own port (the user, 2026-11-18: "now

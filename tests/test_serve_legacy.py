@@ -18,7 +18,7 @@ def test_initialize_answers_the_revision_asked_or_the_newest(rig):
         assert result["protocolVersion"] == answered
         assert result["capabilities"] == {"tools": {"listChanged": False}, "resources": {"listChanged": False},
                                           "prompts": {"listChanged": False}}
-        assert result["serverInfo"]["name"] == "liminal-platform-mcp" and result["serverInfo"]["version"] == "0.1.0"
+        assert result["serverInfo"]["name"] == "liminal-platform-mcp" and result["serverInfo"]["version"] == "0.1.1"
         assert "Liminal's page" in result["instructions"]
         assert "resultType" not in result
 
