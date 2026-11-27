@@ -319,6 +319,15 @@ def catalogue_tab(plugin) -> dict:
 
 
 # -- the Catalogue's install ----------------------------------------------------------------------------------------
+def memory_file(plugin, owner: str) -> Path:
+    """An agent's knowledge graph, the memory server's file: home/memory/<agent>.jsonl, its folder made. It lies
+    outside home/servers/ (0.1.1; the review of item 14, P3-4), where each server's own folder is, so that no
+    server's Uninstall, one named "memory" (the Catalogue's name for it) among them, removes any agent's memory."""
+    folder = Path(plugin.home) / "memory"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{owner}.jsonl"
+
+
 def install(plugin, entry_id, name, repository, folders, agent, accept_licence, log) -> dict:
     entry = pinned.entry_of(entry_id)
     if entry.id == "memory":
@@ -355,10 +364,7 @@ def install(plugin, entry_id, name, repository, folders, agent, accept_licence, 
         node_program, npm_cli = runtime(plugin, "node", say, cancel)
         lines = pinned.node_install(plugin, entry, into, node_program=node_program, npm_cli=npm_cli, log=say,
                                     cancel=cancel)
-    memory = ""
-    if entry.id == "memory":
-        (plugin.home / "servers" / "memory").mkdir(parents=True, exist_ok=True)
-        memory = str(plugin.home / "servers" / "memory" / f"{owner}.jsonl")
+    memory = str(memory_file(plugin, owner)) if entry.id == "memory" else ""
     argv, env = pinned.command_of(entry, into, plugin.system, repository=repo, folders=chosen, memory_file=memory,
                                   node_program=str(node_program))
     plugin.held.hold_installed(server, entry, argv, env, owner, repo, chosen)

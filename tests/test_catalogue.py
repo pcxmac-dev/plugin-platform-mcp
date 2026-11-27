@@ -2,7 +2,8 @@
 stand-ins for them, its size, hosts and licence said first and the licence accepted next; uv's and npm's commands
 word for word (--no-build; --ignore-scripts --no-audit --no-fund); the git server always started with --repository;
 the filesystem server's folders confined, their .git read-only, and its calls with a .git segment refused; one agent
-granted both over one repository warned twice; one memory file per agent; Uninstall asked twice. Nothing is
+granted both over one repository warned twice; one memory file per agent, kept outside every server's
+folder; Uninstall asked twice. Nothing is
 downloaded, installed or started."""
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import pytest
 from liminal_libs.machines import node
 from liminal_libs.machines.ai import Refusal
 from liminal_libs.machines.download import Source
-from plugin_platform_mcp import catalogue as pinned, servers as sv
+from plugin_platform_mcp import catalogue as pinned, page as page_module, servers as sv
 
 
 def page(rig, hook, *args, **kwargs):
@@ -242,3 +243,21 @@ def test_a_repository_made_after_the_install_is_read_only_at_its_start(tmp_path)
     started = pinned.read_only_argv(d, [str(work / "late")])
     assert started == [*argv[:3], "--read-only-dir", str(work / "late" / ".git"), str(work)]
     assert pinned.read_only_argv({"entry": "git", "argv": ["g", "--repository", "r"]}) == ["g", "--repository", "r"]
+
+
+def test_uninstalling_a_server_named_memory_keeps_every_agents_memory(rig, monkeypatch):
+    """The Catalogue names the memory server "memory": its Uninstall removes home/servers/memory, and an agent's
+    graph (0.1.1) lies outside home/servers/, so it stays. Its runtime and its npm stood in for: nothing installed."""
+    rig.agent("one")
+    monkeypatch.setattr(pinned, "runtime_problem", lambda entry: "")
+    monkeypatch.setattr(page_module, "runtime", lambda plugin, kind, say, cancel: ("node", "npm-cli.js"))
+    monkeypatch.setattr(pinned, "node_install", lambda *args, **kwargs: [])
+    assert page(rig, "install_server", "memory", name="memory", agent="one", accept_licence=True)["ok"]
+    graph = Path(rig.plugin.held.defs["memory"]["env"]["MEMORY_FILE_PATH"])
+    kept = '{"type":"entity","name":"one"}'
+    graph.write_text(kept, encoding="utf-8")
+    servers = Path(rig.plugin.home) / "servers"
+    (servers / "memory" / "2.2.1").mkdir(parents=True, exist_ok=True)  # its install's folder
+    assert servers not in graph.parents and graph == Path(rig.plugin.home) / "memory" / "one.jsonl"
+    page(rig, "uninstall_server", "memory", accept_removal=True)
+    assert not (servers / "memory").exists() and graph.read_text(encoding="utf-8") == kept
