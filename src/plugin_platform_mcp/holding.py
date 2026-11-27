@@ -49,6 +49,15 @@ def flags_of(item: Mapping) -> list[str]:
     return out
 
 
+class _Start:
+    """A server's start under way: the generation it began in, set once it is made or failed, and its error."""
+
+    def __init__(self, generation: int):
+        self.generation = generation
+        self.done = threading.Event()
+        self.error: BaseException | None = None
+
+
 class Holder:
     """The servers of one plugin."""
 
@@ -61,6 +70,8 @@ class Holder:
         self.catalogues: dict[str, dict] = {}
         self.texts: dict[str, str] = {}
         self.running: dict[str, sv.Running] = {}
+        self.starting: dict[str, _Start] = {}  # a start under way, outside the lock (0.1.1): its callers wait on it
+        self.generation: dict[str, int] = {}  # each server's, moved on by a stop: a start begun before is not kept
         self.problem = ""
         self.starter = sv.Starter()
         self.transport = None  # upstream.pinned_transport unless a test gives another
@@ -213,9 +224,11 @@ class Holder:
                            == upstream.digest_of(t, "tools")[1])
             with self.lock:
                 running = self.running.get(name)
+                starting = name in self.starting
             alive = running is not None and (running.child is None or getattr(running.child, "alive", True))
+            state = "running" if alive else "starting" if starting else "stopped"
             out.append({"name": name, "how": sv.how_words(d), "kind": d["how"], "protocol": d["protocol"],
-                        "state": "running" if alive else "stopped", "tools": f"{approved} of {listed}",
+                        "state": state, "tools": f"{approved} of {listed}",
                         "looked": cat.get("at") or "never", "secrets": sorted(d["secrets"]),
                         "last": time.strftime("%H:%M:%S", time.localtime(running.last)) if running else ""})
         return out
@@ -469,23 +482,65 @@ class Holder:
     # -- running ------------------------------------------------------------------------------------------------------
     def running_for(self, name: str, check: bool = True) -> sv.Running:
         """The server, running: started now when it is not (and, with `check`, its live list looked at against what
-        was approved before its first call)."""
+        was approved before its first call). The start runs outside the holder's lock (0.1.1; the review of item 14,
+        P3-2): a server that does not answer its handshake holds up only its own callers, never the other servers,
+        the agents' lists or the page. A second caller for a server that is starting waits for that start and shares
+        what it made or how it failed."""
         server = sv.name_of(name)
-        with self.lock:
-            running = self.running.get(server)
-            if running is not None and running.child is not None and not getattr(running.child, "alive", True):
-                self.running.pop(server, None)
-                running = None
-            if running is None:
-                running = self._start(server)
-                self.running[server] = running
-                self._start_reaper()
-            running.last = time.monotonic()
+        while True:
+            with self.lock:
+                running = self.running.get(server)
+                if running is not None and running.child is not None and not getattr(running.child, "alive", True):
+                    self.running.pop(server, None)
+                    running = None
+                if running is not None:
+                    running.last = time.monotonic()
+                    break
+                start = self.starting.get(server)
+                mine = start is None
+                if mine:
+                    start = self.starting[server] = _Start(self.generation.get(server, 0))
+            if mine:
+                running = self._made(server, start)
+                break
+            self._wait(start)
+            if start.error is not None:
+                raise start.error
         if check and not running.checked:
             found = running.client.catalogue()
             self._write_catalogue(server, found)
             running.checked = True
         return running
+
+    def _made(self, server: str, start: "_Start") -> sv.Running:
+        """A server started outside the lock, then kept under it, unless it was stopped, changed or removed while it
+        started (its generation moved on, or its definition is gone): then it is ended, never left running, and its
+        callers are told so."""
+        try:
+            made = self._start(server)
+        except BaseException as e:
+            with self.lock:
+                if self.starting.get(server) is start:
+                    self.starting.pop(server)
+            start.error = e
+            start.done.set()
+            raise
+        with self.lock:
+            if self.starting.get(server) is start:
+                self.starting.pop(server)
+            kept = start.generation == self.generation.get(server, 0) and server in self.defs
+            if kept:
+                made.last = time.monotonic()
+                self.running[server] = made
+                self._start_reaper()
+            else:
+                start.error = upstream.UpstreamError(f"{server} was stopped, changed or removed while it started: it "
+                                                     "was ended, not kept")
+        start.done.set()
+        if not kept:
+            self._end(made)
+            raise start.error
+        return made
 
     def _start(self, server: str) -> sv.Running:
         d = self.definition(server)
@@ -517,19 +572,33 @@ class Holder:
         client.open()
         return sv.Running(server, client)
 
-    def stop(self, name) -> str:
-        with self.lock:
-            running = self.running.pop(name, None)
-        if running is None:
-            return f"{name} does not run"
+    @staticmethod
+    def _wait(start: "_Start") -> None:
+        """A start under way waited for (its handshake is bounded by upstream.START_S)."""
+        start.done.wait()
+
+    @staticmethod
+    def _end(running: sv.Running) -> None:
+        """A server's client closed and its child stopped."""
         try:
             running.client.close()
         finally:
             if running.child is not None:
                 running.child.stop(sv.GRACE_S)
+
+    def stop(self, name) -> str:
+        with self.lock:
+            self.generation[name] = self.generation.get(name, 0) + 1  # a start under way is ended when it is made
+            running = self.running.pop(name, None)
+        if running is None:
+            return f"{name} does not run"
+        self._end(running)
         return f"{name} stopped"
 
     def stop_all(self) -> None:
+        with self.lock:
+            for name in list(self.starting):
+                self.generation[name] = self.generation.get(name, 0) + 1
         for name in list(self.running):
             try:
                 self.stop(name)
