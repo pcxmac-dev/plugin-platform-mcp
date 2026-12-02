@@ -240,7 +240,8 @@ def test_it_stops_idle_by_stop_and_when_the_platform_stops(held):
     child = Piped.made[-1]
     assert held.plugin.held.reap() == []
     running = held.plugin.held.running["git"]
-    assert held.plugin.held.reap(running.last + sv.IDLE_S) == ["git"]
+    running.last = 32706.848142242194  # a clock reading at which last + IDLE_S - last falls short of IDLE_S
+    assert held.plugin.held.reap(running.last + sv.IDLE_S + 1.0) == ["git"]
     assert child.stopped == [sv.GRACE_S]
     page(held, "start_server", "git")
     held.plugin.app_stopping()

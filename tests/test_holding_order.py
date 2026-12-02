@@ -126,6 +126,9 @@ def test_a_start_that_fails_tells_each_caller_and_leaves_nothing_under_way(held,
     assert not holder.starting and "git" not in holder.running
 
 
+ROUNDS_DOWN = 32706.848142242194  # (x + 600.0) - x < 600.0 in floating point: about 1 clock reading in 5,500
+
+
 def between(holder, monkeypatch, step, after=False):
     """`step()` put between the holder's own steps, once: before (or, `after`, just after) its first stop or end of a
     server, where a call can come in between what the reaper, a change or a removal found and what it does."""
@@ -151,7 +154,8 @@ def test_the_reaper_never_ends_a_server_a_call_has_just_taken(held, monkeypatch)
     holder = held.plugin.held
     stale, child = holder.running["git"], Piped.made[-1]
     taken = between(holder, monkeypatch, lambda: holder.running_for("git", check=False))  # an agent's call
-    assert holder.reap(stale.last + sv.IDLE_S) == ["git"]
+    stale.last = ROUNDS_DOWN  # a clock reading at which last + IDLE_S - last falls short of IDLE_S
+    assert holder.reap(stale.last + sv.IDLE_S + 1.0) == ["git"]
     took = taken[0]
     assert holder.running.get("git") is took and took.child.alive and took.child.stopped == []  # it runs on
     assert took is not stale and child.stopped == [sv.GRACE_S]  # the idle one, and it alone, was ended
