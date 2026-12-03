@@ -7,6 +7,9 @@ name = "plugin-platform-mcp"
 version = "0.1.1"  # the plugin's own release (CHANGELOG.md); the app shows it on the Plugins view
 description = "MCP for Liminal: one MCP server for this machine's AI agents, on the platform's own port."
 readme = "README.md"
+# licence: 0BSD (LICENSE; what it means, and what the parts that are not Liminal's ask: LICENSE.md). No `license`
+# key yet: the build floor here, setuptools>=68, predates PEP 639's licence expressions (setuptools 77), so none
+# is declared (D21, 2026-12-03). setuptools puts LICENSE and LICENSE.md in the package's metadata by default.
 requires-python = ">=3.10"
 # the library it plugs into: liminal-libs 1.66.0's protocol base (machines/protocol.py: agents, grants, tokens kept as
 # digests, calls held for the user's answer, the audit) and its piped children (machines/children.py: Piped). The
