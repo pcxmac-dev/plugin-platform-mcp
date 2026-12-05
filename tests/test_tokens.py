@@ -14,10 +14,16 @@ from liminal_libs.machines.ai import Refusal
 from plugin_platform_mcp import servers as sv
 
 
+def calls_log(rig):
+    """Its calls log where the library keeps it: `calls_log()` (liminal-libs 1.118.0: <log folder>/plugin-mcp/children/
+    calls.log), else home/logs/calls.log (before 1.118.0)."""
+    where = getattr(rig.plugin, "calls_log", None)
+    return where() if callable(where) else rig.plugin.home / "logs" / "calls.log"
+
+
 def everything(rig) -> str:
-    log = rig.plugin.home / "logs" / "calls.log"
     return json.dumps([rig.login.kept, rig.plugin.status(), rig.plugin.calls(), rig.plugin.clients(),
-                       log.read_text(encoding="utf-8") if log.exists() else ""], default=str)
+                       calls_log(rig).read_text(encoding="utf-8")], default=str)
 
 
 def test_no_tokens_text_is_kept_or_shown(rig):
@@ -25,6 +31,8 @@ def test_no_tokens_text_is_kept_or_shown(rig):
     sid = rig.initialize(token)
     rig.post(token, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
         "name": "platform__docker__status", "arguments": {}}}, mcp_session_id=sid)
+    audit = calls_log(rig).read_text(encoding="utf-8")
+    assert "platform__docker__status" in audit and json.dumps(audit)[1:-1] in everything(rig)  # (its log is read)
     assert token not in everything(rig)
     kept = json.loads(rig.login.kept["LIMINAL_AI_MCP_CLIENTS"])["clients"]["hand"]
     assert len(kept["digest"]) == 64 and kept["expires"] == int(rig.clock.now + 30 * 86400)
@@ -116,7 +124,7 @@ def test_the_audit_masks_secrets_and_keeps_no_arguments_on_disk(rig):
         mcp_session_id=sid)
     row = rig.plugin.calls()[0]
     assert "sk-known-secret-42" not in json.dumps(row) and "and more" in row["arguments"]
-    log = (rig.plugin.home / "logs" / "calls.log").read_text(encoding="utf-8")
+    log = calls_log(rig).read_text(encoding="utf-8")
     assert "and more" not in log and "platform__docker__status" in log
     links = rig.app.traffic.links()
     assert any(link.get("from") == "agent:hand" and link.get("to") == "mcp" for link in links), links

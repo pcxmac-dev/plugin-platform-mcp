@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plugin-platform-mcp"
-version = "0.1.1"  # the plugin's own release (CHANGELOG.md); the app shows it on the Plugins view
+version = "0.1.2"  # the plugin's own release (CHANGELOG.md); the app shows it on the Plugins view
 description = "MCP for Liminal: one MCP server for this machine's AI agents, on the platform's own port."
 readme = "README.md"
 # licence: 0BSD (LICENSE; what it means, and what the parts that are not Liminal's ask: LICENSE.md). No `license`

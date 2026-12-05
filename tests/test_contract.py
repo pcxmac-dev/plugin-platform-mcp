@@ -61,7 +61,7 @@ def test_the_internal_api_tab_finds_nothing_wrong():
 
 def test_its_versions_and_floor_are_pyprojects():
     project = PYPROJECT["project"]
-    assert project["version"] == module.__version__ == module.MACHINE.version == "0.1.1"
+    assert project["version"] == module.__version__ == module.MACHINE.version == "0.1.2"
     assert project["dependencies"] == [f"liminal-libs>={module.LIBS_FLOOR}"] and module.LIBS_FLOOR == "1.66.0"
     assert tuple(int(x) for x in liminal_libs.__version__.split(".")[:2]) >= (1, 66)
     assert project["entry-points"]["liminal.providers"] == {"mcp": "plugin_platform_mcp"}

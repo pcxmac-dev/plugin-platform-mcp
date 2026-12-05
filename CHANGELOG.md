@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2 (2026-12-05)
+
+Its tests read the calls log where liminal-libs keeps it (the T43 verify's blocking 1,
+Desktop/planning/logs/2026-12-05/t43/verify.md). liminal-libs 1.118.0 (T43 of D23) writes a protocol plugin's calls
+log to `<log folder>/plugin-mcp/children/calls.log` (its `calls_log()`), no longer to `home/logs/calls.log`. What the
+plugin does is unchanged; nothing of its own code changed but the release it names.
+
+- tests/test_tokens.py reads the calls log through the plugin's `calls_log()` when the library has it, else
+  `home/logs/calls.log` (`calls_log(rig)`): the audit's test (no argument and no known secret on disk) found no file
+  on 1.118.0, and the token check (`everything()`) read no calls log at all there. `everything()` now reads the file
+  itself, and the token check asserts that what it reads holds the call it made, so a check that reads no calls log
+  fails. The tests pass on liminal-libs 1.117.0 and 1.118.0.
+- What it tells a server and an agent of itself names this release (`liminal-platform-mcp` 0.1.2).
+- Still to do (T45): its page's words of the calls log ("home/logs/calls.log", page.py), its upstream servers' own logs
+  (`home/logs`, servers.py), and its Calls tab (`calls_tab`) for the admin alone.
+
 ## 0.1.1 (2026-11-27)
 
 The review of item 14 (plugins-os-ai P3-2 to P3-4): the servers it holds, in the order their callers meet.

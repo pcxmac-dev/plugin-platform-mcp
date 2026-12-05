@@ -33,7 +33,7 @@ from . import catalogue as pinned
 from . import holding, page, platform_status, policy, serve as serving, servers as sv
 from .apis import APIS
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 LIBS_FLOOR = "1.66.0"  # ProtocolPlugin (machines/protocol.py) and children.Piped
 
 
