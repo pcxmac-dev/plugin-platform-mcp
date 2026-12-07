@@ -72,14 +72,24 @@ def no_outside(monkeypatch):
     assert not reached, f"the test reached the outside for real: {reached}"
 
 
+LOG_DIR = "log"  # each test's own log folder, under its tmp_path
+
+
 @pytest.fixture(autouse=True)
 def not_this_machine(monkeypatch, tmp_path):
-    """The platform's folder a temporary one, no pair of Liminal's in the environment, every folder this system's."""
+    """The platform's folder a temporary one, no pair of Liminal's in the environment, every folder this system's.
+    0.1.3 (O17, the T43 verify3's item 2): the log folder each test's own too, `tmp_path/log` (LIMINAL_LOG_DIR, pinned
+    with LIMINAL_LOG_PINNED=1, as the library's test guard pins the run's: an unpinned folder is no test's own, and
+    under pytest the library would write to one folder for the whole test process, `%TEMP%/liminal-test-log/<pid>`).
+    So the calls log a test reads (`<log folder>/plugin-mcp/children/calls.log` on liminal-libs 1.118.0) holds that
+    test's calls alone: a check that a call is in it cannot pass on an earlier test's line."""
     monkeypatch.setattr(mounts, "foreign", lambda path, *a, **k: False)
     for name in list(os.environ):
         if name.upper().startswith("LIMINAL_"):
             monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("LIMINAL_PLATFORM_DIR", str(tmp_path / "platform"))
+    monkeypatch.setenv("LIMINAL_LOG_DIR", str(tmp_path / LOG_DIR))
+    monkeypatch.setenv("LIMINAL_LOG_PINNED", "1")
 
 
 # -- the platform, its login, who asks ---------------------------------------------------------------------------------

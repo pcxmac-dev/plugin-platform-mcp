@@ -29,11 +29,13 @@ from liminal_libs.apps.tabs import Tab
 from liminal_libs.machines.ai import Refusal, exactly
 from liminal_libs.machines.protocol import ProtocolPlugin, ProtocolRun
 
+# set before its modules are imported: upstream.py reads it for what it tells a server of itself (CLIENT_INFO)
+__version__ = "0.1.3"
+
 from . import catalogue as pinned
 from . import holding, page, platform_status, policy, serve as serving, servers as sv
 from .apis import APIS
 
-__version__ = "0.1.2"
 LIBS_FLOOR = "1.66.0"  # ProtocolPlugin (machines/protocol.py) and children.Piped
 
 

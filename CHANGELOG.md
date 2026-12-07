@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.3 (2026-12-07)
+
+The T43 verify3's items 2 and 3 (O17 follow-ups; Desktop/planning/logs/2026-12-05/t43/verify3.md). What the plugin
+does is unchanged.
+
+- **Each test's own log folder.** tests/conftest.py (`not_this_machine`) gives every test `tmp_path/log` as its log
+  folder (LIMINAL_LOG_DIR, pinned by LIMINAL_LOG_PINNED=1: under pytest the library takes an unpinned folder for no
+  test's own and writes to one folder for the whole test process, `%TEMP%/liminal-test-log/<pid>`). On liminal-libs
+  1.118.0 the calls log is `<log folder>/plugin-mcp/children/calls.log`, and it held 162 lines of earlier tests when
+  the token and audit tests began: their "the call is in the calls log" checks (test_tokens.py) held with the test's
+  own call never written (V3M2). Now the file holds the test's calls alone. New:
+  `test_the_calls_log_a_test_reads_is_its_own` (the log is under the test's folder, holds no call before one is made,
+  and the one call made once).
+- **What it tells a server of itself is the package's release.** upstream.py's `CLIENT_INFO` (the `clientInfo` of
+  its handshake with an upstream server, and of each modern request's `_meta`) takes its version from `__version__`
+  (set in `__init__` before its modules are imported), no longer a second copy written by hand that nothing tested.
+  Tests: test_contract.py (CLIENT_INFO names pyproject.toml's version), test_upstream_stdio.py (the legacy
+  handshake's `clientInfo` and the modern `_meta`'s clientInfo name `__version__`).
+
 ## 0.1.2 (2026-12-05)
 
 Its tests read the calls log where liminal-libs keeps it (the T43 verify's blocking 1,

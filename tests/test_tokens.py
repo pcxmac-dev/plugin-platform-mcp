@@ -26,6 +26,22 @@ def everything(rig) -> str:
                        calls_log(rig).read_text(encoding="utf-8")], default=str)
 
 
+def test_the_calls_log_a_test_reads_is_its_own(rig, tmp_path):
+    """0.1.3 (O17, the T43 verify3's item 2): the calls log the checks below read is this test's alone, in its own
+    folder (conftest's LIMINAL_LOG_DIR, tmp_path/log), so "the call is in the calls log" cannot pass on a line an
+    earlier test wrote (V3M2: the audit test's file checks held with its own call never written, on liminal-libs
+    1.118.0, where the log was the test process's). Before any call there is no line in it; a call made is."""
+    where = calls_log(rig)
+    assert tmp_path in where.parents, where
+    text = where.read_text(encoding="utf-8") if where.exists() else ""
+    assert "platform__docker__status" not in text  # (V3M2's replay: no call made, none found)
+    token = rig.agent(status__docker="on")
+    sid = rig.initialize(token)
+    rig.post(token, {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+        "name": "platform__docker__status", "arguments": {}}}, mcp_session_id=sid)
+    assert where.read_text(encoding="utf-8").count("platform__docker__status") == 1
+
+
 def test_no_tokens_text_is_kept_or_shown(rig):
     token = rig.agent(status__docker="on")
     sid = rig.initialize(token)

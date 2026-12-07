@@ -34,6 +34,7 @@ import urllib.parse
 from collections.abc import Mapping
 from typing import Callable
 
+from . import __version__
 from . import revisions as rv
 
 MAX_ITEMS = 256  # tools, prompts and resources of one server, each, at most
@@ -43,7 +44,9 @@ PAGES_MOST = 64  # pages of one list at most
 ANSWER_MOST = 4 << 20  # bytes of one answer read at most
 CALL_S = 600.0  # what a call is given at most (the agent's hold, then its run)
 START_S = 30.0  # what a server is given to answer its handshake
-CLIENT_INFO = {"name": "liminal-platform-mcp", "version": "0.1.2"}
+# what it tells a server of itself: the package's own release, never a second copy written by hand (O17, the T43
+# verify3's item 3: put back to 0.1.1, nothing failed)
+CLIENT_INFO = {"name": "liminal-platform-mcp", "version": __version__}
 TOOL_FIELDS = ("name", "title", "description", "inputSchema", "outputSchema", "annotations")
 PROMPT_FIELDS = ("name", "title", "description", "arguments")
 RESOURCE_FIELDS = ("uri", "name", "title", "description", "mimeType")

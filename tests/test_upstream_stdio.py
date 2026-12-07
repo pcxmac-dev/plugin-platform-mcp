@@ -12,6 +12,7 @@ import json
 import pytest
 
 from liminal_libs.machines.ai import Refusal
+import plugin_platform_mcp as plugin
 from plugin_platform_mcp import servers as sv, upstream
 
 
@@ -139,6 +140,7 @@ def test_the_legacy_handshake_and_the_upstreams_instructions_dropped(held):
     first, second = held.server.sent[:2]
     assert first["method"] == "initialize" and first["params"]["protocolVersion"] == "2025-11-25"
     assert first["params"]["capabilities"] == {}
+    assert first["params"]["clientInfo"] == {"name": "liminal-platform-mcp", "version": plugin.__version__}  # (O17)
     assert second == {"jsonrpc": "2.0", "method": "notifications/initialized"}
     kept = (held.plugin.home / "servers" / "git" / "catalog.json").read_text(encoding="utf-8")
     assert "IGNORE PREVIOUS" not in kept and "instructions" not in kept
@@ -159,6 +161,8 @@ def test_a_modern_server_is_spoken_to_with_each_requests_meta(held):
     assert "initialize" not in methods and methods[0] == "server/discover"
     listed = next(m for m in held.server.sent if m.get("method") == "tools/list")
     assert listed["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] == "2026-07-28"
+    assert listed["params"]["_meta"]["io.modelcontextprotocol/clientInfo"] == {  # its release, as it says (O17)
+        "name": "liminal-platform-mcp", "version": plugin.__version__}
 
 
 def test_lists_are_paged_within_their_bounds(held):
